@@ -353,7 +353,7 @@ jobs:
             -H "Authorization: Bearer ${CNB_TOKEN}" \
             -H "Accept: application/vnd.cnb.api+json" \
             -H "Content-Type: application/json" \
-            -d '{"name":"slingshot-calc","description":"弹弓皮筋裁剪计算器（与 GitHub 仓库 main + 全部 tag 同步）","visibility":"public"}')
+            -d '{"name":"slingshot-calc","description":"弹弓皮筋助手（与 GitHub 仓库 main + 全部 tag 同步）","visibility":"public"}')
           echo "Create CNB repo status: ${HTTP_CODE}"
           if [ "${HTTP_CODE}" != "201" ]; then
             echo "非 201（可能已存在），内容如下，继续由同步步骤校验："

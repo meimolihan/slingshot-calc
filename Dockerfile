@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.6
-# slingshot-calc: 弹弓皮筋裁剪计算器
+# slingshot-calc: 弹弓皮筋助手
 # 单二进制服务：Go 标准库 + go:embed 内嵌前端，零运行时依赖。
 # 前端不需要 Node 构建（web/ 为原生 HTML/CSS/JS，构建时直接内嵌）。
 
@@ -29,7 +29,7 @@ FROM alpine:3.21
 ARG APP_VERSION=1.0.1
 
 LABEL org.opencontainers.image.title="slingshot-calc" \
-      org.opencontainers.image.description="弹弓皮筋裁剪计算器 · 拉距、锥度、厚度与钢珠配套换算" \
+      org.opencontainers.image.description="弹弓皮筋助手 · 拉距、锥度、厚度与钢珠配套换算" \
       org.opencontainers.image.version="${APP_VERSION}" \
       org.opencontainers.image.source="https://github.com/meimolihan/slingshot-calc" \
       org.opencontainers.image.licenses="MIT"

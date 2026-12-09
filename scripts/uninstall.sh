@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# slingshot-calc - 弹弓皮筋裁剪计算器卸载脚本
+# slingshot-calc - 弹弓皮筋助手卸载脚本
 # 停止并移除 systemd 服务 / 后台进程，删除二进制，可选删除数据目录与安装记录。
 #
 # Usage: bash scripts/uninstall.sh [-y] [--purge|--keep-data] [-q]
@@ -50,7 +50,7 @@ print_banner() {
   printf '%s\n' \
     "" \
     "  ${z}┌─────────────────────────────────────────┐${r}" \
-    "  ${z}│${r}   ${b}slingshot-calc${r} ${l}弹弓皮筋裁剪计算器 · 卸载${r}   ${z}│${r}" \
+    "  ${z}│${r}   ${b}slingshot-calc${r} ${l}弹弓皮筋助手 · 卸载${r}   ${z}│${r}" \
     "  ${z}└─────────────────────────────────────────┘${r}" \
     ""
 }

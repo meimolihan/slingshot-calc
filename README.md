@@ -390,7 +390,7 @@ bash scripts/install.sh -p 8080 -d /var/lib/slingshot-calc -y
 - 自动开放防火墙端口（firewalld / ufw / iptables）
 - 无 systemd 环境自动回退为后台运行模式（`nohup`）
 
-远程一键安装（无本地产物时自动从 Release 下载对应架构，并带 GitHub 加速镜像兜底）：
+远程一键安装（无本地产物时自动从 Release 下载对应架构；**加速镜像优先**，`ghfast.top` → `ghproxy.net` → `gh.xxooo.cf` → `githubproxy.cc` → 原始 GitHub 地址兜底，逐个换源直到拿到 ELF 魔数正确的文件）：
 
 ```bash
 bash -c "$(curl -sSL https://raw.githubusercontent.com/meimolihan/slingshot-calc/main/scripts/install.sh)" -p 8080 -d /var/lib/slingshot-calc -y

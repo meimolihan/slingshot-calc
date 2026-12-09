@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# slingshot-calc - 弹弓皮筋裁剪计算器安装脚本
+# slingshot-calc - 弹弓皮筋助手安装脚本
 # 将本地构建产物 bin/slingshot-calc（make build）或 GitHub Release 二进制
 # 安装为 systemd 服务。可重复执行，升级等同于重新安装（覆盖二进制并重启服务）。
 #
@@ -52,7 +52,7 @@ print_banner() {
   printf '%s\n' \
     "" \
     "  ${z}┌─────────────────────────────────────────┐${r}" \
-    "  ${z}│${r} ${b}slingshot-calc${r} ${l}弹弓皮筋裁剪计算器 · 安装${r} ${z}│${r}" \
+    "  ${z}│${r} ${b}slingshot-calc${r} ${l}弹弓皮筋助手 · 安装${r} ${z}│${r}" \
     "  ${z}└─────────────────────────────────────────┘${r}" \
     ""
 }
@@ -69,7 +69,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-}")" && pwd)"
 DEFAULT_BIN_SRC="${SCRIPT_DIR}/../bin/${APP_NAME}"
 
 # ================== GitHub 下载加速镜像 ==================
-# 原始 GitHub 地址超时/失败时，按下列顺序依次尝试（末尾必须带斜杠）
+# 优先走加速镜像（国内直连 GitHub 常被限速/重置），全部失败后才回落到原始地址。
+# 列表顺序即优先级，末尾必须带斜杠。
 GITHUB_MIRRORS=(
   "https://ghfast.top/"
   "https://ghproxy.net/"
@@ -89,13 +90,13 @@ if [ ! -s /proc/net/if_inet6 ]; then
   GITHUB_MIRRORS=("${_no_v6[@]}")
 fi
 
-# 原始 GitHub URL -> 候选地址列表（原始优先，再依次套用各镜像）
+# 原始 GitHub URL -> 候选地址列表（加速镜像优先，原始地址兜底）
 make_url_candidates() {
   local github_url="$1" p
-  printf '%s\n' "${github_url}"
   for p in "${GITHUB_MIRRORS[@]}"; do
     printf '%s\n' "${p}${github_url}"
   done
+  printf '%s\n' "${github_url}"
 }
 
 # 下载单个文件：候选按序尝试，单链接单次 120s 超时后换源。
@@ -186,7 +187,7 @@ while [ "$#" -gt 0 ]; do
       INSTALL_YES=1
       ;;
     -h|--help)
-      printf "%s\n" "${gl_lan}slingshot-calc${reset} - ${gl_bai}弹弓皮筋裁剪计算器 安装脚本${reset}"
+      printf "%s\n" "${gl_lan}slingshot-calc${reset} - ${gl_bai}弹弓皮筋助手 安装脚本${reset}"
       printf "  %-13s %s\n" "${gl_bai}用法:${reset}" "bash scripts/install.sh [-p PORT] [-d DATA_DIR] [-b BIN] [-y]"
       printf "  %-13s %s\n" "${gl_bai}-p, --port${reset}" "监听端口（默认 ${gl_lan}${DEFAULT_PORT}${reset}）"
       printf "  %-13s %s\n" "${gl_bai}-d, --data${reset}" "数据目录（默认 ${gl_lan}${DEFAULT_DATA_DIR}${reset}）"
@@ -333,7 +334,7 @@ if [ ! -f "${BIN_SRC}" ]; then
     *) error "不支持的架构: $(uname -m)，请先本地构建（make build）或使用 -b 指定" ;;
   esac
   REL_URL="https://github.com/meimolihan/slingshot-calc/releases/latest/download/slingshot-calc_linux_${REL_ARCH}"
-  ok "本地无构建产物，尝试从 GitHub Release 下载 ${gl_bai}${REL_URL}${reset}"
+  ok "本地无构建产物，从 GitHub Release 下载（优先走加速镜像）${gl_bai}${REL_URL}${reset}"
   TMP_BIN="$(mktemp)"
   if ! download_file "${REL_URL}" "${TMP_BIN}" "7f454c46"; then
     error "下载 Release 二进制失败（${REL_URL}），请先本地构建（make build）或使用 -b 指定"
@@ -380,7 +381,7 @@ section "启动服务"
 if [ "${USE_SYSTEMD}" = "y" ]; then
   cat > "/etc/systemd/system/${APP_NAME}.service" <<UNIT
 [Unit]
-Description=${APP_NAME} - 弹弓皮筋裁剪计算器
+Description=${APP_NAME} - 弹弓皮筋助手
 After=network-online.target local-fs.target
 Wants=network-online.target
 
