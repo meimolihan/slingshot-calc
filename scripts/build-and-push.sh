@@ -73,7 +73,7 @@ get_gh_run_info() {
 # 直接 push 会打断整个发版流程；这里最多重试 6 次，仍失败才退出。
 retry_git_push() {
     local desc="$1"; shift
-    local tries=1 max=8 out=""
+    local tries=1 max=15 out=""
     while (( tries <= max )); do
         # 显式指定 openssl TLS 后端：Windows 的 schannel 在代理环境下更容易被中途断开
         if out=$(git -c http.sslBackend=openssl push "$@" 2>&1); then
