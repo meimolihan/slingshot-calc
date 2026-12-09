@@ -157,7 +157,7 @@
   // 让「靶心 + 抬瞄点 + 弹道最低点」整体落在画面里：
   // 放大倍数 K 与焦点高度都跟着弹道范围走，避免远距离时瞄点跑出画面。
   function frameScene(correct, hit) {
-    const bowBottom = -0.19;                       // 弓柄最低点
+    const bowBottom = -0.290;                      // 弓柄最低点
     const top = Math.max(correct.ay, S.high + RING, hit.y) + 0.06;
     const bot = Math.min(bowBottom, S.high - RING, hit.y) - 0.04;
     const span = Math.max(0.34, top - bot);
@@ -170,7 +170,7 @@
     // 因为近处的弓与远处的瞄点对「可见高度」的要求不同，一次算不准。
     const probe = [
       [0, bowBottom, 0],          // 弓柄底
-      [0, 0.215, 0],              // 叉顶
+      [0, 0, 0],                  // 弓门中点（枪口，弹道起点）
       [0, 0.01, -0.45],           // 皮兜（后拉）
       pouchPos(),                 // 皮兜被拉到的地方
       [0, top, S.dist],           // 最高瞄点
@@ -473,8 +473,12 @@
   }
 
   function drawSlingshot(pouch) {
-    const tipL = [-0.058, 0.215, 0];
-    const tipR = [0.058, 0.215, 0];
+    // 世界原点就是枪口：弹道、靶心、皮兜全都以 y=0 为基准。
+    // 所以撑头必须画在 y=0 —— 弹丸才会从两个撑头正中间穿出去。
+    // （旧版把撑头放在 y=0.215，等于把枪口埋到弓门下方 21.5cm，
+    //   弹道看着像从弓身侧面冒出来，皮兜也比撑头低了一大截。）
+    const tipL = [-0.058, 0, 0];
+    const tipR = [0.058, 0, 0];
     if (!pouch) pouch = POUCH_REST;
 
     // 拉得越满，皮筋越细越长（示意拉伸）
@@ -500,11 +504,11 @@
     ctx.globalAlpha = 1;
     glow(C.brand, 14);
     ctx.beginPath();
-    line3(vis([0, -0.19, 0]), vis([0, 0.02, 0]));        // 手柄
-    line3(vis([0, 0.02, 0]), vis([-0.030, 0.075, 0]));   // 左叉根
-    line3(vis([-0.030, 0.075, 0]), vis(tipL));           // 左叉
-    line3(vis([0, 0.02, 0]), vis([0.030, 0.075, 0]));
-    line3(vis([0.030, 0.075, 0]), vis(tipR));
+    line3(vis([0, -0.290, 0]), vis([0, -0.155, 0]));      // 手柄
+    line3(vis([0, -0.155, 0]), vis([-0.030, -0.115, 0]));  // 左叉根
+    line3(vis([-0.030, -0.115, 0]), vis(tipL));            // 左叉
+    line3(vis([0, -0.155, 0]), vis([0.030, -0.115, 0]));
+    line3(vis([0.030, -0.115, 0]), vis(tipR));
     ctx.stroke();
 
     // 皮兜
@@ -529,9 +533,11 @@
         ctx.globalAlpha = 0.75;
         ctx.font = '10px "SF Mono", Consolas, monospace';
         ctx.textAlign = 'center';
-        ctx.textBaseline = 'top';
+        ctx.textBaseline = 'bottom';
         ctx.fillStyle = C.accent;
-        ctx.fillText('拖这里拉皮兜', pp.x, pp.y + 26 + ph * 6);
+        // 皮兜现在就在弓门中间，文字若贴着它下移会压在弓柄上；
+        // 改挂画布底部一行，呼吸圈继续指着皮兜
+        ctx.fillText('拖住皮兜往后拉，松手撒放', W / 2, H - 18);
       }
     }
     noGlow();
