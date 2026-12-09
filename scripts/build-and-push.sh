@@ -47,15 +47,17 @@ get_gh_run_info() {
 
     local tries=0
     local max_tries=12
-    local run_json=""
+    local row=""
     local sha=""
+    # 用 gh 内置的 --jq（自带 jq 引擎），不依赖本机是否安装 jq 二进制
     while (( tries < max_tries )); do
-        run_json=$(gh run list --workflow=release.yml --limit 1 --branch "${tag}" \
-            --json status,displayTitle,headBranch,event,databaseId,startedAt,headSha 2>/dev/null) || run_json=""
-        if [[ -n "$run_json" && "$run_json" != "[]" ]]; then
-            sha=$(echo "$run_json" | jq -r '.[0].headSha')
+        row=$(gh run list --workflow=release.yml --limit 1 --branch "${tag}" \
+            --json status,displayTitle,headBranch,event,databaseId,startedAt,headSha \
+            --jq '.[0] | [.databaseId, .status, .displayTitle, .headBranch, .event, .startedAt, .headSha] | @tsv' 2>/dev/null) || row=""
+        if [[ -n "${row}" ]]; then
+            sha=$(printf '%s' "${row}" | awk -F'\t' '{print $7}')
             if [[ -z "$expect_sha" || "$sha" == "$expect_sha" ]]; then
-                echo "$run_json"
+                printf '%s\n' "${row}"
                 return 0
             fi
         fi
@@ -65,6 +67,26 @@ get_gh_run_info() {
         fi
     done
     return 1
+}
+
+# git push 带重试：受限网络（企业代理 / 沙箱）下 CONNECT 偶发 502，
+# 直接 push 会打断整个发版流程；这里最多重试 6 次，仍失败才退出。
+retry_git_push() {
+    local desc="$1"; shift
+    local tries=1 max=6 out=""
+    while (( tries <= max )); do
+        if out=$(git push "$@" 2>&1); then
+            printf '%s\n' "${out}" | sed 's/^/    /'
+            return 0
+        fi
+        printf '%s\n' "${out}" | sed 's/^/    /'
+        if (( tries == max )); then
+            error "${desc} 失败（已重试 ${max} 次），请检查网络与凭据后重跑本脚本"
+        fi
+        warn "${desc} 第 ${tries} 次失败，5 秒后重试 ..."
+        tries=$((tries + 1))
+        sleep 5
+    done
 }
 
 calc_elapsed() {
@@ -94,7 +116,7 @@ beautify_gh_run() {
     echo -e "${gl_bufan}————————————————————————————————————————————————${gl_bai}"
 
     json_data=$(get_gh_run_info "${tag}")
-    if [[ -z "$json_data" || "$json_data" == "[]" ]]; then
+    if [[ -z "$json_data" ]]; then
         echo -e "${gl_hong}[错误] 未获取到本次(${tag})流水线运行记录${reset}"
         echo -e "${gl_bai}可能原因：GitHub Actions 尚未注册该 run，可稍后用以下命令手动查看：${reset}"
         echo -e "${gl_lv}gh run list --workflow=release.yml --branch ${tag}${reset}"
@@ -102,12 +124,7 @@ beautify_gh_run() {
         exit 1
     fi
 
-    status=$(echo "$json_data" | jq -r '.[0].status')
-    title=$(echo "$json_data" | jq -r '.[0].displayTitle')
-    branch=$(echo "$json_data" | jq -r '.[0].headBranch')
-    event=$(echo "$json_data" | jq -r '.[0].event')
-    run_id=$(echo "$json_data" | jq -r '.[0].databaseId')
-    started_at=$(echo "$json_data" | jq -r '.[0].startedAt')
+    IFS=$'\t' read -r run_id status title branch event started_at _ <<< "${json_data}"
 
     elapsed=$(calc_elapsed "$started_at")
 
@@ -116,7 +133,7 @@ beautify_gh_run() {
             status_text="${gl_huang}运行中${reset}"
             ;;
         completed)
-            conclusion=$(gh run view "$run_id" --json conclusion | jq -r '.conclusion')
+            conclusion=$(gh run view "$run_id" --json conclusion --jq '.conclusion')
             case "$conclusion" in
                 success) status_text="${gl_lv}成功${reset}";;
                 failure) status_text="${gl_hong}失败${reset}";;
@@ -277,10 +294,10 @@ info "写入发版备注 RELEASE_NOTES.md"
 info "提交版本变更"
 git add .
 git commit -m "chore: bump version to ${TARGET_VER}" || info "无版本文件变更，跳过提交"
-git push origin main
+retry_git_push "推送 main" origin main
 
 git tag "${TAG}"
-git push origin "${TAG}"
+retry_git_push "推送 tag ${TAG}" origin "${TAG}"
 
 # ===================== 触发 GitHub Actions 发布流水线 =====================
 # 发布流水线仅支持 workflow_dispatch 手动触发（日常 push / 打 tag 不会触发）。
