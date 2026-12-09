@@ -261,18 +261,34 @@ grep -n '^ARG APP_VERSION=' Dockerfile
 
 # ===================== 写发版备注 =====================
 info "写入发版备注 RELEASE_NOTES.md"
+
+# 探测 Docker Hub 凭据是否已配置：Secret 值不可读，只按名称判断。
+# 未配置时流水线会自动降级为只推 GHCR，此处也不应在备注里给出拉不到的镜像地址。
+HAS_DOCKERHUB=0
+if command -v gh >/dev/null 2>&1; then
+    if gh secret list --repo "${REPO_SLUG}" 2>/dev/null | awk '{print $1}' | grep -qx 'DOCKERHUB_TOKEN'; then
+        HAS_DOCKERHUB=1
+    fi
+fi
+
 {
   if [ -n "${MSG}" ]; then
     printf '%s\n' "${MSG}"
     printf '\n'
   fi
-  printf '```bash\n'
-  printf 'docker pull %s:latest\n' "${DOCKERHUB_IMAGE}"
-  printf '```\n'
-  printf '```bash\n'
-  printf 'docker pull %s:%s\n' "${DOCKERHUB_IMAGE}" "${TAG}"
-  printf '```\n'
-  printf '\n'
+  if (( HAS_DOCKERHUB == 1 )); then
+    printf '```bash\n'
+    printf 'docker pull %s:latest\n' "${DOCKERHUB_IMAGE}"
+    printf '```\n'
+    printf '```bash\n'
+    printf 'docker pull %s:%s\n' "${DOCKERHUB_IMAGE}" "${TAG}"
+    printf '```\n'
+    printf '\n'
+  else
+    printf '> Docker Hub 镜像（`%s`）暂未上架：仓库未配置 `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN`，\n' "${DOCKERHUB_IMAGE}"
+    printf '> 本次发版自动降级为只推 GHCR。补齐这两个 Secret 后重跑发版即可同步上架。\n'
+    printf '\n'
+  fi
   printf '```bash\n'
   printf 'docker pull %s:latest\n' "${GHCR_IMAGE}"
   printf '```\n'
@@ -319,7 +335,11 @@ fi
 info "✅ 已推送 tag ${TAG} 并触发 GitHub Actions 发布流水线"
 
 info "查看发布结果: gh release view ${TAG}"
-info "查看镜像: docker pull ${DOCKERHUB_IMAGE}:${TAG}"
+if (( HAS_DOCKERHUB == 1 )); then
+    info "查看镜像: docker pull ${DOCKERHUB_IMAGE}:${TAG}"
+else
+    info "查看镜像: docker pull ${GHCR_IMAGE}:${TAG}  （Docker Hub 未配置凭据，本次仅 GHCR）"
+fi
 
 echo -e "${gl_bai}远程安装命令： ${gl_lv}bash -c \"\$(curl -sSL https://raw.githubusercontent.com/${REPO_SLUG}/main/scripts/install.sh)\" -p 8080 -d /var/lib/${APP_NAME}${gl_bai}"
 

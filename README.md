@@ -364,7 +364,16 @@ test（vet / 测试 / 编译 / 二进制冒烟）
 
 镜像 tag 规则：`vX.Y.Z`、`X.Y.Z`、`latest` 三个 tag 同时推送，覆盖 `linux/amd64` 与 `linux/arm64`。
 
-需要的仓库 Secrets：`DOCKERHUB_USERNAME`、`DOCKERHUB_TOKEN`（必需）、`CNB_ACCESS_TOKEN`（可选）。
+需要的仓库 Secrets：`DOCKERHUB_USERNAME`、`DOCKERHUB_TOKEN`、`CNB_ACCESS_TOKEN`。
+
+三者**均为可选**，缺任何一个都不会让流水线失败：
+
+| 缺失的 Secret | 行为 | 提示级别 |
+|---|---|---|
+| `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN` | 跳过 Docker Hub，只推 `ghcr.io`；发版备注里不给出拉不到的 Docker Hub 地址 | `notice`（不是 `warning`，Annotations 不产生黄色告警） |
+| `CNB_ACCESS_TOKEN` | 跳过 CNB 同步（本就是 best-effort 环节） | `notice` + 写入 Job Summary |
+
+也就是说，**空 Secrets 的仓库也能一键发版拿到二进制 + GHCR 镜像**；补齐 Secret 后重跑同一版本即可把 Docker Hub / CNB 补上。Secret 不跨仓库继承，每个新仓库都要单独配置。
 
 ## 六、服务器部署（systemd）
 

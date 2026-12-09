@@ -221,6 +221,9 @@ jobs:
           path: ./
 
       - name: Prepare release body
+        env:
+          # Secret 值不可读，只能判断是否为空；用于决定备注里是否给出 Docker Hub 拉取地址
+          HAS_DOCKERHUB: ${{ secrets.DOCKERHUB_TOKEN != '' }}
         run: |
           if [ -f RELEASE_NOTES.md ]; then
             cp RELEASE_NOTES.md _release_body.md
@@ -229,7 +232,9 @@ jobs:
               echo "slingshot-calc ${{ env.RELEASE_TAG }}"
               echo ""
               echo "Docker 镜像："
-              echo "  - Docker Hub：docker pull ${{ env.DOCKERHUB_IMAGE }}:${{ env.RELEASE_TAG }}"
+              if [ "${HAS_DOCKERHUB}" = "true" ]; then
+                echo "  - Docker Hub：docker pull ${{ env.DOCKERHUB_IMAGE }}:${{ env.RELEASE_TAG }}"
+              fi
               echo "  - GHCR：docker pull ${{ env.GHCR_IMAGE }}:${{ env.RELEASE_TAG }}"
             } > _release_body.md
           fi
@@ -275,7 +280,14 @@ jobs:
             echo "Docker Hub 凭据已配置，将推送 ${{ env.DOCKERHUB_IMAGE }}"
           else
             echo "has=0" >> "$GITHUB_OUTPUT"
-            echo "::warning::未配置 DOCKERHUB_USERNAME / DOCKERHUB_TOKEN，本次仅推送 GHCR 镜像；补齐 Secret 后重跑即可推送 Docker Hub"
+            # 设计如此：凭据缺失是「跳过」而非「出错」，用 notice 而非 warning，避免 Annotations 出现黄色告警
+            echo "::notice title=Docker Hub 推送已跳过::未配置 DOCKERHUB_USERNAME / DOCKERHUB_TOKEN，本次仅推送 GHCR 镜像（ghcr.io）；补齐 Secret 后重跑即可推送 Docker Hub"
+            {
+              echo "### Docker Hub 推送：已跳过"
+              echo ""
+              echo "未配置 \`DOCKERHUB_USERNAME\` / \`DOCKERHUB_TOKEN\`，本次仅推送 GHCR 镜像 \`${{ env.GHCR_IMAGE }}\`。"
+              echo "补齐这两个 Secret 后重跑发版即可同时推送 \`${{ env.DOCKERHUB_IMAGE }}\`。"
+            } >> "$GITHUB_STEP_SUMMARY"
           fi
 
       - name: Log in to Docker Hub
@@ -368,4 +380,13 @@ jobs:
         if: ${{ env.CNB_TOKEN == '' }}
         env:
           CNB_TOKEN: ${{ secrets.CNB_ACCESS_TOKEN }}
-        run: echo "::warning::CNB_ACCESS_TOKEN 未配置，跳过同步到 CNB 镜像仓库"
+        run: |
+          # CNB 同步本就是 best-effort 的可选环节，未配置时属于「按设计跳过」，用 notice 而非 warning
+          echo "::notice title=CNB 同步已跳过::未配置 CNB_ACCESS_TOKEN，跳过同步到 CNB 镜像仓库（不影响 Release 与镜像发布）"
+          {
+            echo "### CNB 同步：已跳过"
+            echo ""
+            echo "未配置 \`CNB_ACCESS_TOKEN\`。此项为可选环节，不影响 GitHub Release 与容器镜像发布。"
+            echo ""
+            echo "如需启用：仓库 Settings → Secrets and variables → Actions → 新建 \`CNB_ACCESS_TOKEN\`。"
+          } >> "$GITHUB_STEP_SUMMARY"
