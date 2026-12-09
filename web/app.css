@@ -176,15 +176,20 @@ body::after {
 .brand-text { min-width: 0; }
 
 .logo {
-  width: 40px; height: 40px;
-  color: var(--brand);
-  background: var(--brand-soft);
-  border: 1px solid var(--line-strong);
-  border-radius: 4px;
-  padding: 6px;
+  display: grid;
+  place-items: center;
+  width: 48px; height: 48px;
   flex: 0 0 auto;
+  padding: 4px;
+  border-radius: 10px;
+  /* 图标本身是彩色贴纸风（绿主体 + 深紫描边 + 黄点缀），
+     深色页面直接放会丢掉紫边，固定一层浅底保证两种主题都能看全；
+     图形细节多，32px 会糊成一团，故给到 40px 绘制区 */
+  background: #eef4ff;
+  border: 1px solid var(--line-strong);
   filter: drop-shadow(0 0 8px color-mix(in srgb, var(--brand) 55%, transparent));
 }
+.logo img { width: 100%; height: 100%; display: block; }
 
 .brand-text h1 {
   margin: 0;
