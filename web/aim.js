@@ -569,12 +569,14 @@
       ctx.arc(pBot.x, pBot.y, 2.2, 0, Math.PI * 2);
       ctx.fill();
 
-      // 数值贴在量线右侧的空隙里
+      // 数值贴在量线右侧的空隙里；靶面那一格会压到靶环，改挂到瞄点右侧
       if (len >= 15) {
         const txt = (drop * 100).toFixed(drop >= 0.1 ? 0 : 1) + 'cm';
+        const last = S.dist - z < step * 0.5;
         ctx.globalAlpha = 0.92;
         ctx.fillStyle = lc;
-        ctx.fillText(txt, (pTop.x + pBot.x) / 2 + 6, (pTop.y + pBot.y) / 2);
+        if (last) ctx.fillText(txt, pTop.x + 12, pTop.y);
+        else ctx.fillText(txt, (pTop.x + pBot.x) / 2 + 6, (pTop.y + pBot.y) / 2);
       }
     }
     ctx.restore();
