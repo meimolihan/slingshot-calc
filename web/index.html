@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="弹弓皮筋助手：输入拉距自动计算皮筋裁剪长度、绑好长度与推荐钢珠、泥丸规格，支持 2010 / 2012 / 2513 / 2515 锥度">
+<title>弹弓皮筋助手 · 拉距换算裁剪长度</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <path d="M16 4v9" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M16 13 8 27M16 13l8 14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M8 27h16" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+        <circle cx="16" cy="13" r="2.6" fill="currentColor"/>
+      </svg>
+      <div class="brand-text">
+        <h1>弹弓皮筋助手</h1>
+        <p>拉距按「撑头 → 皮兜」计，实时算出裁剪长度、绑好长度与钢珠、泥丸</p>
+      </div>
+    </div>
+    <div class="head-actions">
+      <button id="printBtn" class="ghost-btn" type="button">打印 / PDF</button>
+      <button id="themeBtn" class="ghost-btn" type="button" title="切换主题">深色</button>
+    </div>
+  </header>
+
+  <!-- ========== 拉距控制 ========== -->
+  <section class="panel hero">
+    <div class="hero-top">
+      <div>
+        <span class="eyebrow">你的拉距（撑头 → 皮兜）</span>
+        <div class="draw-num"><span id="drawVal">80</span><small>cm</small></div>
+      </div>
+      <div class="band-block">
+        <span id="bandBadge" class="band-badge short">短拉</span>
+        <span id="bandDesc" class="band-desc">行程短、出速快，后手靠面部骨骼定位最稳</span>
+        <span id="bandRange" class="band-range"></span>
+      </div>
+    </div>
+
+    <div class="slider-row">
+      <input type="range" id="drawRange" min="50" max="175" step="0.5" value="89" aria-label="拉距滑块">
+      <div class="band-ruler" id="bandRuler"></div>
+    </div>
+
+    <div class="control-row">
+      <div class="stepper">
+        <button type="button" data-step="-1" aria-label="减少 1cm">−</button>
+        <input type="number" id="drawInput" min="50" max="175" step="0.5" value="89" aria-label="手动输入拉距">
+        <span class="unit">cm</span>
+        <button type="button" data-step="1" aria-label="增加 1cm">+</button>
+      </div>
+      <div class="presets" id="presets">
+        <span class="presets-label">四档快选</span>
+      </div>
+    </div>
+    <p class="hero-note" id="heroNote"></p>
+  </section>
+
+  <!-- ========== 个人拉距 ========== -->
+  <section class="panel personal">
+    <div class="panel-head">
+      <h2>你的四档拉距</h2>
+      <span class="hint">默认填的是各档位典型值 77 / 89 / 112 / 139（成人平均），<b>不是任何人的实测</b>；请改成你自己量的值，会记在本机</span>
+    </div>
+    <div class="personal-row">
+      <label class="p-field"><span>短拉</span><input id="pShort" type="number" min="40" max="180" step="0.5" value="77" aria-label="我的短拉"><em>cm</em></label>
+      <label class="p-field"><span>中拉</span><input id="pMid" type="number" min="40" max="180" step="0.5" value="89" aria-label="我的中拉"><em>cm</em></label>
+      <label class="p-field"><span>大拉</span><input id="pLong" type="number" min="40" max="180" step="0.5" value="112" aria-label="我的大拉"><em>cm</em></label>
+      <label class="p-field"><span>满拉</span><input id="pFull" type="number" min="40" max="180" step="0.5" value="139" aria-label="我的满拉"><em>cm</em></label>
+      <span class="p-divider" aria-hidden="true"></span>
+      <label class="p-field"><span>身高</span><input id="pHeight" type="number" min="120" max="220" step="1" placeholder="如 178" aria-label="身高"><em>cm</em></label>
+      <button id="pEstimate" class="mini-btn" type="button">按身高估算</button>
+      <button id="pReset" class="mini-btn ghost" type="button">还原典型值</button>
+    </div>
+    <p class="personal-foot" id="personalFoot"></p>
+  </section>
+
+  <!-- ========== 锥度切换 ========== -->
+  <section class="panel taper-panel">
+    <div class="panel-head">
+      <h2>皮筋锥度</h2>
+      <span class="hint">切换后拉伸比、推荐裁切、钢珠 / 泥丸全部联动</span>
+    </div>
+    <div class="taper-switch" id="taperSwitch" role="group" aria-label="选择皮筋锥度"></div>
+    <p class="taper-foot" id="taperFoot"></p>
+  </section>
+
+  <!-- ========== 核心结果 ========== -->
+  <section class="cards">
+    <div class="card primary">
+      <span class="card-label">建议裁剪长度</span>
+      <div class="card-value"><span id="cutVal">--</span><small>cm</small></div>
+      <span class="card-note" id="cutNote"></span>
+    </div>
+    <div class="card">
+      <span class="card-label">绑好后长度</span>
+      <div class="card-value small"><span id="tiedVal">--</span><small>cm</small></div>
+      <span class="card-note" id="tiedNote">裁切 − 绑筋预留 <b id="tieLossVal">2</b>cm</span>
+    </div>
+    <div class="card">
+      <span class="card-label">推荐钢珠</span>
+      <div class="card-value small"><span id="ballVal">--</span></div>
+      <span class="card-note" id="ballNote">按厚度、档位与你的拉距匹配</span>
+    </div>
+    <div class="card">
+      <span class="card-label">推荐泥丸</span>
+      <div class="card-value small"><span id="clayVal">--</span></div>
+      <span class="card-note">钢珠规格 <b>+2mm</b></span>
+    </div>
+    <div class="card">
+      <span class="card-label">采用拉伸比</span>
+      <div class="card-value small"><span id="ratioVal">--</span><small>倍</small></div>
+      <span class="card-note" id="ratioNote">参考值</span>
+    </div>
+  </section>
+
+  <!-- ========== 厚度选择 ========== -->
+  <section class="panel">
+    <div class="panel-head">
+      <h2>皮筋厚度</h2>
+      <span class="hint">点选切换，格内下方为按当前拉距算出的裁剪长度</span>
+    </div>
+    <div class="thick-grid" id="thickGrid"></div>
+  </section>
+
+  <!-- ========== 档位对照表 ========== -->
+  <section class="panel">
+    <div class="panel-head">
+      <h2>档位对照</h2>
+      <span class="hint"><span id="bandHint"></span><span class="scroll-tip">　← 可左右滑动 →</span></span>
+    </div>
+    <div class="table-scroll">
+      <table class="spec" id="specTable"></table>
+    </div>
+    <p class="table-note" id="specNote"></p>
+  </section>
+
+  <!-- ========== 工具 ========== -->
+  <section class="panel">
+    <div class="panel-head"><h2>工具</h2></div>
+    <div class="tool-grid">
+
+      <div class="tool">
+        <h3>反向计算</h3>
+        <p>手里已有皮筋，反推它适合多大拉距。</p>
+        <div class="inline-form">
+          <input type="number" id="revInput" min="5" max="60" step="0.5" value="16" aria-label="皮筋长度">
+          <span class="unit">cm</span>
+        </div>
+        <div class="tool-out" id="revOut">可用拉距 --</div>
+      </div>
+
+      <div class="tool">
+        <h3>实测拉伸比</h3>
+        <p>厂家给了实测值就填这里，优先采用；留空则用参考值。</p>
+        <div class="inline-form">
+          <input type="number" id="ratioInput" min="1" max="12" step="0.1" placeholder="留空用参考值" aria-label="实测拉伸比">
+          <span class="unit">倍</span>
+        </div>
+        <div class="tool-out" id="ratioHint">当前参考值 <b>--</b></div>
+      </div>
+
+      <div class="tool">
+        <h3>锥度速查</h3>
+        <p>宽端 → 窄端。2012 / 2010 / 2513 / 2515 有成套数据，点一下即可切换；其余仅作参考。</p>
+        <ul class="taper-list" id="taperList"></ul>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ========== 说明 ========== -->
+  <section class="panel notes">
+    <div class="panel-head"><h2>说明</h2></div>
+    <div class="note-grid">
+      <div>
+        <h3>拉距怎么量</h3>
+        <p>空拉弓、后手先定位，前手自然推直（不要硬掰），再量<b>撑头（弓眼）到皮兜</b>的直线距离 —— 这就是本站的拉距口径，也是裁剪公式用的长度。</p>
+        <p>若用卷尺量两手指尖，还要加上弓门与手掌的占用，约比上面多 <b>13cm</b>；两套数值别混用。</p>
+      </div>
+      <div>
+        <h3>档位划分</h3>
+        <p>短拉 ≤ 80.5cm（皮兜贴颧骨 / 嘴角），中拉 80.5–94.5cm（过耳后乳突），大拉 94.5–118cm（肩后、手臂近伸直），满拉 ≥ 118cm（双臂完全展开、后手不靠位）。区间取自弓友普遍认可的实战范围，边界本身是渐变的。</p>
+        <p><b>满拉</b>是四档里行程与初速上限最高的一档，但后手没有骨骼靠位、每发一致性最难保证，皮筋长期贴极限还会明显缩短寿命；建议配 2513 / 2515 一类宽锥度，并从 0.60mm 起试。</p>
+        <p>每个人的臂展不同，同一档位上下差 5–10cm 都正常，以自己实测为准。</p>
+      </div>
+      <div>
+        <h3>拉伸比安全区</h3>
+        <p>全站拉伸比都落在 <b>5.0–6.3 倍</b>：三家独立口径（Indian Slingshot「safe 5×–6×」、1688 卷材标称 AA 暴力黄 5.5–6.2× / B 配方 6.3–6.8×、SimpleShot 5:1 下料基准）的交集就是 5–6 倍。厚度越大越靠下限，因为厚皮内应力大、可用的形变余量小。</p>
+        <p><b>5.0 是硬下限。</b>旧表最厚档按 3.2 倍算，拉距 80cm / 1.0mm 会给出 27cm 的裁切，而正确值是 <b>18cm</b>（80 ÷ 5.0 + 2）——多出的 9cm 根本拉不到位，实际是皮筋还没绷开就撒放：初速低、弹道下垂、散布大，很容易被误判成手法问题。厚度 ≥0.90mm 时各锥度都贴在下限，裁切会收敛到同一值，这时该减薄皮筋而不是继续加长。</p>
+      </div>
+      <div>
+        <h3>推荐裁切 vs 按你的拉距算</h3>
+        <p><code>裁剪长度 = 拉距 ÷ 拉伸比 + 2cm</code></p>
+        <p><b>推荐裁切</b>按该档位典型拉距（短 77 / 中 89 / 大 112 / 满 139cm）推算，可当作通用基准；<b>按你的拉距算</b>才是你自己的精确值。两者差 1cm 以上属正常，说明你比典型值偏高或偏低。</p>
+      </div>
+      <div>
+        <h3>锥度换算</h3>
+        <p>以 2012（平均宽 16mm）为基准，截面积倍数 = 平均宽 ÷ 16：2010 为 <b>0.94</b>、2513 为 <b>1.19</b>、2515 为 <b>1.25</b>。截面积越大，同厚度同形变下拉力越大，所以要用更低的形变（更长的皮筋）把拉力拉回同一水平——2010 拉伸比整体 +0.15、2513 −0.45、2515 −0.60，再统一钳进 5.0–6.3 安全区。折算成裁切：同一拉距下 2010 比 2012 短约 0.5cm，2513 长约 1cm，2515 长约 2cm。钢珠按截面积差半档：2010 = 2012 − 0.5mm，2513 = 2515 − 0.5mm。</p>
+      </div>
+      <div>
+        <h3>泥丸换算</h3>
+        <p>泥丸密度约为钢的 1/3，同口径明显更轻、初速更高但存速差。实战普遍比钢珠大 <b>1–2mm</b>，本站按 <b>+2mm</b> 换算（8 珠 → 10 泥丸）。市售泥丸常见 8–12mm，换算超过 12mm 时建议直接按钢珠配置考虑。</p>
+      </div>
+      <div>
+        <h3>安全提示</h3>
+        <p id="safetyNote">皮筋出现裂纹、发白、变软立即更换；空放、对人对物试射都极危险。</p>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <span>弹弓皮筋助手 · Go 单二进制 / Docker 双部署</span>
+    <span id="apiHint" class="mono"></span>
+  </footer>
+
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

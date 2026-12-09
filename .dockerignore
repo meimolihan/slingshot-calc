@@ -1,0 +1,14 @@
+.git
+.github
+.gitignore
+.gitattributes
+*.exe
+*.exe~
+*.log
+*.md
+bin/
+dist/
+docs/
+scripts/
+docker-compose.yml
+RELEASE_NOTES.md
