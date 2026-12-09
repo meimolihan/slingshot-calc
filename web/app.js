@@ -2255,7 +2255,8 @@
         "calculated": false
       }
     ],
-    "tieLoss": 2
+    "tieLoss": 2,
+    "version": "1.0.3"
   }
   /* FALLBACK:END */
 
@@ -2698,6 +2699,19 @@
     $('apiHint').textContent = API_OK
       ? 'API 已连接 · /api/calc?draw=' + fmt(state.draw) + '&taper=' + state.taper
       : '离线模式 · 使用内置数据';
+
+    paintVersion();
+  }
+
+  // 页脚版本号：优先用接口下发的构建版本，离线时用兜底数据里的版本
+  function paintVersion() {
+    const tag = $('verTag');
+    if (!tag) return;
+    let v = CONFIG && CONFIG.version ? String(CONFIG.version) : '';
+    if (!v) v = FALLBACK && FALLBACK.version ? String(FALLBACK.version) : '';
+    if (!v) { tag.textContent = 'v—'; return; }
+    tag.textContent = v.charAt(0) === 'v' ? v : 'v' + v;
+    tag.title = '当前运行版本 ' + tag.textContent;
   }
 
   function updateReverse(ratio) {

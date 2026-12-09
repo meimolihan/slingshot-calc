@@ -176,6 +176,98 @@
     </div>
   </section>
 
+  <!-- ========== 瞄准教学 ========== -->
+  <section class="panel aim" id="aimPanel">
+    <div class="panel-head">
+      <h2>瞄准教学 · 3D 弹道</h2>
+      <span class="hint">拖动画面旋转视角，滚轮调俯仰；改参数看弹着点怎么跑；切「正侧视」看弹道下坠刻度<span class="aim-scale" id="aimScale"></span></span>
+    </div>
+
+    <div class="aim-body">
+      <div class="aim-stage">
+        <canvas id="aimCanvas" aria-label="3D 弹道演示"></canvas>
+        <div class="aim-legend">
+          <span class="lg lg-aim">理论瞄点</span>
+          <span class="lg lg-you">你的瞄点</span>
+          <span class="lg lg-hit">弹着点</span>
+          <span class="lg lg-path">弹道</span>
+          <span class="lg lg-drop">下坠刻度</span>
+        </div>
+        <div class="aim-viewbtns">
+          <button type="button" class="aim-vbtn" data-view="reset">默认</button>
+          <button type="button" class="aim-vbtn" data-view="side">正侧视</button>
+          <button type="button" class="aim-vbtn" data-view="top">俯视</button>
+          <button type="button" class="aim-vbtn" data-view="orbit">环绕演示</button>
+        </div>
+      </div>
+
+      <div class="aim-side">
+        <div class="aim-face-wrap">
+          <canvas id="aimFace" aria-label="靶面视图"></canvas>
+          <span class="aim-face-cap">靶面视图</span>
+        </div>
+        <div class="aim-stats" id="aimStats"></div>
+      </div>
+    </div>
+
+    <div class="aim-ctrl">
+      <label class="aim-row">
+        <span class="aim-lab">目标距离</span>
+        <input type="range" id="aimDist" min="5" max="30" step="1" value="15">
+        <output class="aim-val" id="aimDistOut">15 m</output>
+      </label>
+      <label class="aim-row">
+        <span class="aim-lab">靶心高低</span>
+        <input type="range" id="aimHigh" min="-60" max="80" step="5" value="0">
+        <output class="aim-val" id="aimHighOut">0 cm</output>
+      </label>
+      <label class="aim-row">
+        <span class="aim-lab">初速</span>
+        <input type="range" id="aimV0" min="55" max="110" step="1" value="85">
+        <output class="aim-val" id="aimV0Out">85 m/s</output>
+      </label>
+      <label class="aim-row">
+        <span class="aim-lab">侧风</span>
+        <input type="range" id="aimWind" min="-6" max="6" step="0.5" value="0">
+        <output class="aim-val" id="aimWindOut">无风</output>
+      </label>
+      <label class="aim-row aim-row-you">
+        <span class="aim-lab">你的瞄点·高低</span>
+        <input type="range" id="aimAimY" min="-40" max="120" step="1" value="0">
+        <output class="aim-val" id="aimAimYOut">0 cm</output>
+      </label>
+      <label class="aim-row aim-row-you">
+        <span class="aim-lab">你的瞄点·左右</span>
+        <input type="range" id="aimAimX" min="-60" max="60" step="1" value="0">
+        <output class="aim-val" id="aimAimXOut">0 cm</output>
+      </label>
+      <button type="button" class="aim-fix" id="aimCorrect">一键校正瞄点</button>
+    </div>
+
+    <ol class="aim-steps">
+      <li>
+        <b>站位与握弓</b>
+        <p>侧身对靶，两脚与肩同宽。前手推直但别锁死肘关节，弓门保持垂直；撒放后维持姿势 2 秒（跟随），不要立刻收手。</p>
+      </li>
+      <li>
+        <b>后手定位（贴脸点）</b>
+        <p>皮兜每次都贴同一个点——颧骨下缘或嘴角。这是全部一致性的根：贴脸点上下飘 1cm，20m 外就是十几厘米的散布。</p>
+      </li>
+      <li>
+        <b>先看清瞄点关系</b>
+        <p>把皮兜拉到贴脸点，此时<b>皮兜、弓门中心、靶心</b>三点是否共线，决定你的基准瞄点。短距离（≤10m）几乎可以瞄哪打哪。</p>
+      </li>
+      <li>
+        <b>抛物线补偿</b>
+        <p>珠子一离兜就开始下坠。85m/s 时 15m 掉约 15cm、25m 掉约 42cm，所以距离越远、瞄点越要往上抬。上图的绿色圆环就是"该瞄哪里"。</p>
+      </li>
+      <li>
+        <b>风偏修正</b>
+        <p>侧风把珠子推向下风侧，瞄点要往<b>迎风侧</b>偏；风越大、距离越远偏得越多。先用上图把风调到 4m/s 感受一下偏移量。</p>
+      </li>
+    </ol>
+  </section>
+
   <!-- ========== 说明 ========== -->
   <section class="panel notes">
     <div class="panel-head"><h2>说明</h2></div>
@@ -218,11 +310,15 @@
 
   <footer class="foot">
     <span>弹弓皮筋助手 · Go 单二进制 / Docker 双部署</span>
-    <span id="apiHint" class="mono"></span>
+    <span class="foot-right">
+      <span id="apiHint" class="mono"></span>
+      <span class="ver-chip mono" id="verTag" title="当前运行版本">v—</span>
+    </span>
   </footer>
 
 </div>
 
 <script src="app.js"></script>
+<script src="aim.js"></script>
 </body>
 </html>

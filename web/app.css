@@ -1181,12 +1181,297 @@ html[data-theme="light"] .logo {
 }
 
 /* ---------------- 响应式 ---------------- */
+/* ---------------- 瞄准教学（3D 弹道） ---------------- */
+.aim-scale {
+  color: var(--brand-ink);
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: .02em;
+  margin-left: 2px;
+  white-space: nowrap;
+}
+
+.aim-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 196px;
+  gap: 14px;
+  align-items: start;
+}
+
+.aim-stage {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--card-soft);
+  overflow: hidden;
+}
+
+#aimCanvas {
+  display: block;
+  width: 100%;
+  height: 424px;
+  cursor: grab;
+  touch-action: none;
+}
+#aimCanvas:active { cursor: grabbing; }
+
+.aim-legend {
+  position: absolute;
+  top: 9px; left: 11px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: .04em;
+  color: var(--muted);
+  pointer-events: none;
+}
+.aim-legend .lg { display: inline-flex; align-items: center; gap: 5px; }
+.aim-legend .lg::before {
+  content: "";
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 8px currentColor;
+}
+.aim-legend .lg-aim { color: #d97706; }
+.aim-legend .lg-you { color: var(--accent); }
+.aim-legend .lg-hit { color: #ff4d4d; }
+.aim-legend .lg-path { color: #0e9f6e; }
+/* 下坠刻度只在侧视时出现，图例项跟着一起显隐 */
+.aim-legend .lg-drop { color: #0b6f8f; display: none; }
+.aim-legend.drop-on .lg-drop { display: inline-flex; }
+html[data-theme="dark"] .aim-legend .lg-aim { color: #ffd166; }
+html[data-theme="dark"] .aim-legend .lg-path { color: #3dffa2; }
+html[data-theme="dark"] .aim-legend .lg-drop { color: #8fd8ff; }
+
+.aim-viewbtns {
+  position: absolute;
+  top: 7px; right: 8px;
+  display: flex;
+  gap: 5px;
+}
+.aim-vbtn {
+  font: inherit;
+  font-size: 10.5px;
+  letter-spacing: .06em;
+  padding: 3px 8px;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--card) 82%, transparent);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  cursor: pointer;
+  transition: color .12s, border-color .12s, box-shadow .12s;
+}
+.aim-vbtn:hover { color: var(--brand-ink); border-color: color-mix(in srgb, var(--brand) 55%, transparent); }
+.aim-vbtn.on {
+  color: var(--brand-ink);
+  border-color: var(--brand);
+  box-shadow: 0 0 14px -4px color-mix(in srgb, var(--brand) 80%, transparent);
+}
+
+.aim-side { display: flex; flex-direction: column; gap: 12px; }
+
+.aim-face-wrap {
+  text-align: center;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--card-soft);
+  padding: 8px 6px 6px;
+}
+#aimFace {
+  display: block;
+  width: 100%;
+  max-width: 168px;
+  aspect-ratio: 1 / 1;
+  margin: 0 auto;
+}
+.aim-face-cap {
+  display: block;
+  margin-top: 4px;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: .1em;
+  color: var(--muted);
+}
+
+.aim-stats { display: flex; flex-direction: column; gap: 3px; }
+.aim-stat {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 0;
+  border-bottom: 1px dashed var(--line);
+  font-size: 11px;
+}
+.aim-stat .k { color: var(--muted); white-space: nowrap; }
+.aim-stat .v {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--ink);
+  letter-spacing: .02em;
+}
+.aim-stat .v.good { color: var(--short); }
+.aim-stat .v.bad { color: var(--accent); }
+
+.aim-verdict {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: 2px;
+  font-size: 11px;
+  line-height: 1.4;
+  border: 1px solid var(--line);
+  color: var(--ink-2);
+  background: var(--card-soft);
+}
+.aim-verdict.ok {
+  color: var(--short);
+  border-color: color-mix(in srgb, var(--short) 45%, transparent);
+  background: var(--short-soft);
+}
+.aim-verdict.no {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  background: var(--long-soft);
+}
+
+.aim-ctrl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 20px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.aim-row {
+  display: grid;
+  grid-template-columns: 82px minmax(0, 1fr) 82px;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 0;
+}
+.aim-lab {
+  font-size: 11px;
+  color: var(--muted);
+  letter-spacing: .04em;
+  white-space: nowrap;
+}
+.aim-val {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink);
+  text-align: right;
+  white-space: nowrap;
+}
+.aim-row input[type="range"] {
+  background: var(--line-strong);
+  box-shadow: none;
+  height: 4px;
+}
+.aim-row-you .aim-lab { color: var(--accent); }
+.aim-row-you input[type="range"]::-webkit-slider-thumb {
+  border-color: var(--accent);
+  box-shadow: 0 0 12px var(--accent), 0 0 26px -6px var(--accent);
+}
+.aim-row-you input[type="range"]::-moz-range-thumb {
+  border-color: var(--accent);
+  box-shadow: 0 0 12px var(--accent);
+}
+.aim-row-you .aim-val { color: var(--accent); }
+
+.aim-fix {
+  grid-column: 1 / -1;
+  justify-self: start;
+  margin-top: 4px;
+  font: inherit;
+  font-size: 11px;
+  letter-spacing: .08em;
+  padding: 6px 14px;
+  color: var(--solid-ink);
+  background: var(--solid);
+  border: 0;
+  border-radius: 2px;
+  cursor: pointer;
+  box-shadow: 0 0 20px -8px color-mix(in srgb, var(--brand) 90%, transparent);
+  transition: box-shadow .15s, transform .1s;
+}
+.aim-fix:hover { box-shadow: 0 0 26px -6px color-mix(in srgb, var(--brand) 90%, transparent); }
+.aim-fix:active { transform: translateY(1px); }
+
+.aim-steps {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: aimstep;
+}
+.aim-steps li {
+  counter-increment: aimstep;
+  position: relative;
+  padding: 10px 11px 10px 11px;
+  background: var(--card-soft);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+}
+.aim-steps li::before {
+  content: "0" counter(aimstep);
+  display: block;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: .12em;
+  color: var(--brand-ink);
+  margin-bottom: 3px;
+}
+.aim-steps b {
+  display: block;
+  font-size: 11.5px;
+  color: var(--ink);
+  margin-bottom: 4px;
+  letter-spacing: .04em;
+}
+.aim-steps p {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.62;
+  color: var(--muted);
+}
+.aim-steps p b { display: inline; font-size: inherit; color: var(--ink-2); margin: 0; }
+
+/* ---------------- 页脚版本号 ---------------- */
+.foot-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.ver-chip {
+  font-size: 10px;
+  letter-spacing: .06em;
+  padding: 1px 6px;
+  border-radius: 2px;
+  color: var(--brand-ink);
+  background: var(--brand-soft);
+  border: 1px solid color-mix(in srgb, var(--brand) 32%, transparent);
+  white-space: nowrap;
+}
+
 @media (max-width: 900px) {
   .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .card.primary { grid-column: 1 / -1; }
   .tool-grid { grid-template-columns: 1fr; }
   .note-grid { grid-template-columns: 1fr; gap: 16px; }
   .thick-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .aim-body { grid-template-columns: 1fr; }
+  .aim-side { flex-direction: row; align-items: flex-start; gap: 14px; }
+  .aim-face-wrap { flex: 0 0 178px; }
+  .aim-stats { flex: 1 1 auto; min-width: 0; }
+  .aim-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 560px) {
@@ -1226,6 +1511,23 @@ html[data-theme="light"] .logo {
   table.spec { font-size: 11.5px; }
   table.spec th, table.spec td { padding: 8px 7px; }
   table.spec th em { display: none; }
+  #aimCanvas { height: 300px; }
+  .aim-ctrl { grid-template-columns: 1fr; gap: 4px; }
+  .aim-row { grid-template-columns: 74px minmax(0, 1fr) 74px; gap: 8px; }
+  .aim-lab { font-size: 10.5px; }
+  .aim-val { font-size: 10.5px; }
+  .aim-steps { grid-template-columns: 1fr; }
+  .aim-legend { font-size: 9px; gap: 2px 9px; left: 9px; top: 7px; }
+  /* 窄屏放不下「图例 + 悬浮按钮」，把视角按钮改为画布下方的一行工具栏 */
+  .aim-viewbtns {
+    position: static;
+    padding: 7px 8px 8px;
+    border-top: 1px solid var(--line);
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .aim-vbtn { font-size: 10px; padding: 4px 9px; }
+  .aim-face-wrap { flex: 0 0 148px; }
 }
 
 /* ---------------- 打印 ---------------- */
@@ -1237,7 +1539,7 @@ html[data-theme="light"] .logo {
   .panel::before, .panel::after, .card::before { display: none !important; }
   .wrap { max-width: none; padding: 0; }
   .head-actions, .control-row, .slider-row, .presets, .stepper,
-  .personal, .tool-grid, .foot, #themeBtn, #printBtn { display: none !important; }
+  .personal, .tool-grid, .aim, .foot, #themeBtn, #printBtn { display: none !important; }
   .panel, .card {
     box-shadow: none;
     border: 1px solid #d8dfe9;

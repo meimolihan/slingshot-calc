@@ -119,6 +119,7 @@ func handleHealth(w http.ResponseWriter, r *http.Request) {
 
 func handleConfig(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]interface{}{
+		"version":         Version,
 		"ratioTables":     RatioTables,
 		"specTables":      SpecTables,
 		"bands":           Bands,

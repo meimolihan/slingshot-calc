@@ -1,4 +1,4 @@
-界面改造为赛博朋克 HUD 主题：霓虹青 / 品红双色、36px 网格底纹、CRT 扫描线、渐变描边面板 + HUD 角标、切角按钮与菱形滑块；数字统一等宽字体并加辉光；主卡改深底浅字修正对比；默认深色、浅色保留白昼霓虹、打印自动降级白底；修复窄视口横向溢出
+feat: 新增 3D 瞄准教学（可旋转三维弹道 + 靶面视图 + 一键校正）与页脚版本号；正侧视新增弹道下坠刻度，每 5m 标注累计下坠 cm 数
 
 > Docker Hub 镜像（`mobufan/slingshot-calc`）暂未上架：仓库未配置 `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN`，
 > 本次发版自动降级为只推 GHCR。补齐这两个 Secret 后重跑发版即可同步上架。
@@ -7,7 +7,7 @@
 docker pull ghcr.io/meimolihan/slingshot-calc:latest
 ```
 ```bash
-docker pull ghcr.io/meimolihan/slingshot-calc:v1.0.3
+docker pull ghcr.io/meimolihan/slingshot-calc:v1.0.4
 ```
 
 ## 二进制安装
