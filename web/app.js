@@ -2952,8 +2952,8 @@
       applyTheme(saved);
       return;
     }
-    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-    applyTheme(prefersDark ? 'dark' : 'light');
+    // 赛博朋克以深色为原生形态：无历史选择时直接进深色，浅色留给手动切换
+    applyTheme('dark');
   }
 
   /* ---------------- 启动 ---------------- */
