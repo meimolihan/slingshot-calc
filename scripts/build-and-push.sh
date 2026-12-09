@@ -73,9 +73,10 @@ get_gh_run_info() {
 # 直接 push 会打断整个发版流程；这里最多重试 6 次，仍失败才退出。
 retry_git_push() {
     local desc="$1"; shift
-    local tries=1 max=6 out=""
+    local tries=1 max=8 out=""
     while (( tries <= max )); do
-        if out=$(git push "$@" 2>&1); then
+        # 显式指定 openssl TLS 后端：Windows 的 schannel 在代理环境下更容易被中途断开
+        if out=$(git -c http.sslBackend=openssl push "$@" 2>&1); then
             printf '%s\n' "${out}" | sed 's/^/    /'
             return 0
         fi
@@ -83,9 +84,9 @@ retry_git_push() {
         if (( tries == max )); then
             error "${desc} 失败（已重试 ${max} 次），请检查网络与凭据后重跑本脚本"
         fi
-        warn "${desc} 第 ${tries} 次失败，5 秒后重试 ..."
+        warn "${desc} 第 ${tries} 次失败，10 秒后重试 ..."
         tries=$((tries + 1))
-        sleep 5
+        sleep 10
     done
 }
 
