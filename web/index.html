@@ -180,7 +180,7 @@
   <section class="panel aim" id="aimPanel">
     <div class="panel-head">
       <h2>瞄准教学 · 3D 弹道</h2>
-      <span class="hint">拖动画面旋转视角，滚轮调俯仰；改参数看弹着点怎么跑；切「正侧视」看弹道下坠刻度<span class="aim-scale" id="aimScale"></span></span>
+      <span class="hint">点住画布里的<b>皮兜</b>往后拉再松手就发射（往下拉 = 打更高）；拖空白处转视角<span class="aim-scale" id="aimScale"></span></span>
     </div>
 
     <div class="aim-body">
@@ -198,6 +198,7 @@
           <button type="button" class="aim-vbtn" data-view="side">正侧视</button>
           <button type="button" class="aim-vbtn" data-view="top">俯视</button>
           <button type="button" class="aim-vbtn" data-view="orbit">环绕演示</button>
+          <button type="button" class="aim-vbtn aim-snd" id="aimSnd">音效 开</button>
         </div>
       </div>
 
@@ -233,7 +234,7 @@
       </label>
       <label class="aim-row aim-row-you">
         <span class="aim-lab">你的瞄点·高低</span>
-        <input type="range" id="aimAimY" min="-40" max="120" step="1" value="0">
+        <input type="range" id="aimAimY" min="-100" max="200" step="1" value="0">
         <output class="aim-val" id="aimAimYOut">0 cm</output>
       </label>
       <label class="aim-row aim-row-you">
@@ -264,6 +265,10 @@
       <li>
         <b>风偏修正</b>
         <p>侧风把珠子推向下风侧，瞄点要往<b>迎风侧</b>偏；风越大、距离越远偏得越多。先用上图把风调到 4m/s 感受一下偏移量。</p>
+      </li>
+      <li>
+        <b>撒放：拉皮兜试试</b>
+        <p>点住画布里的皮兜往后拉，松手就是一次真实击发：拉得越满初速越高，拉的方向决定偏哪边（<b>往下拉 = 打更高</b>，因为珠子是从皮兜飞向弓门的）。每次松手都会播报打中几环，先求十发都在靶上，再求环数。</p>
       </li>
     </ol>
   </section>
@@ -306,6 +311,47 @@
         <p id="safetyNote">皮筋出现裂纹、发白、变软立即更换；空放、对人对物试射都极危险。</p>
       </div>
     </div>
+  </section>
+
+  <!-- ========== 打印专用配置单（屏幕上不显示，仅打印时出现） ========== -->
+  <section class="print-sheet" id="printSheet" aria-hidden="true">
+    <header class="ps-head">
+      <div>
+        <h1>弹弓皮筋助手 · 配置单</h1>
+        <p class="ps-sub" id="psSub">--</p>
+      </div>
+      <div class="ps-meta">
+        <span>生成于 <b id="psDate">--</b></span>
+        <span id="psVer">v—</span>
+      </div>
+    </header>
+
+    <div class="ps-hero">
+      <div class="ps-big">
+        <span class="ps-lab">建议裁剪长度</span>
+        <b><span id="psCut">--</span><small>cm</small></b>
+        <span class="ps-note" id="psCutNote"></span>
+      </div>
+      <div class="ps-mini">
+        <div><span class="ps-lab">绑好后长度</span><b><span id="psTied">--</span><small>cm</small></b></div>
+        <div><span class="ps-lab">推荐钢珠</span><b id="psBall">--</b></div>
+        <div><span class="ps-lab">推荐泥丸</span><b id="psClay">--</b></div>
+      </div>
+    </div>
+
+    <div class="ps-grid">
+      <div><span class="ps-lab">拉距（撑头 → 皮兜）</span><b id="psDraw">--</b></div>
+      <div><span class="ps-lab">档位</span><b id="psBand">--</b></div>
+      <div><span class="ps-lab">皮筋锥度</span><b id="psTaper">--</b></div>
+      <div><span class="ps-lab">皮筋厚度</span><b id="psThick">--</b></div>
+      <div><span class="ps-lab">采用拉伸比</span><b id="psRatio">--</b></div>
+      <div><span class="ps-lab">绑筋预留</span><b id="psTie">--</b></div>
+      <div><span class="ps-lab">后手锚点</span><b id="psAnchor">--</b></div>
+      <div><span class="ps-lab">拉伸比来源</span><b id="psRatioSrc">--</b></div>
+    </div>
+
+    <p class="ps-formula" id="psFormula"></p>
+    <p class="ps-foot" id="psFoot"></p>
   </section>
 
   <footer class="foot">

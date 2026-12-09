@@ -2256,7 +2256,7 @@
       }
     ],
     "tieLoss": 2,
-    "version": "1.0.3"
+    "version": "1.0.5"
   }
   /* FALLBACK:END */
 
@@ -2701,6 +2701,59 @@
       : '离线模式 · 使用内置数据';
 
     paintVersion();
+    paintPrintSheet(band, ratio, cut, tied, ball, baseBall);
+  }
+
+  /* 打印配置单：只写「当前选中的配置 + 结果」，屏幕上不可见，打印时独占一页 */
+  function paintPrintSheet(band, ratio, cut, tied, ball, baseBall) {
+    const sheet = $('printSheet');
+    if (!sheet) return;
+
+    const t = taperDef(state.taper);
+    const rangeTxt = band.max >= MAX_DRAW
+      ? '≥ ' + fmt(band.min) + 'cm'
+      : fmt(band.min) + '–' + fmt(band.max) + 'cm';
+
+    $('psSub').textContent = band.name + ' ' + fmt(state.draw) + 'cm · ' +
+      state.taper + ' 锥度 · ' + state.thick.toFixed(2) + 'mm';
+    $('psDate').textContent = (function () {
+      const d = new Date();
+      const p = (n) => String(n).padStart(2, '0');
+      return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) +
+        ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+    })();
+
+    const ver = $('verTag') ? $('verTag').textContent : '';
+    $('psVer').textContent = ver || 'v—';
+
+    $('psCut').textContent = fmt(cut, true);
+    $('psTied').textContent = fmt(tied, true);
+    $('psBall').textContent = ball;
+    $('psClay').textContent = clayOf(ball);
+    $('psCutNote').textContent = Math.abs(state.draw - band.center) < 0.05
+      ? '与' + band.name + '典型值 ' + fmt(band.center) + 'cm 一致'
+      : '按你的实测拉距 ' + fmt(state.draw) + 'cm 计算（该档典型 ' +
+        fmt(band.center) + 'cm → ' + fmt(centerCut(state.taper, state.thick, band), true) + 'cm）';
+
+    $('psDraw').textContent = fmt(state.draw) + ' cm';
+    $('psBand').textContent = band.name + '（' + rangeTxt + '）';
+    $('psTaper').textContent = state.taper + '（' + t.wide + ' → ' + t.narrow + 'mm）';
+    $('psThick').textContent = state.thick.toFixed(2) + ' mm';
+    $('psRatio').textContent = (ratio ? ratio.toFixed(1) : '--') + ' 倍';
+    $('psTie').textContent = CONFIG.tieLoss + ' cm';
+    $('psAnchor').textContent = band.anchor || '—';
+    $('psRatioSrc').textContent = state.ratioOverride > 0
+      ? '实测值（覆盖参考 ' + ratioIn(state.taper, state.thick).toFixed(1) + '）'
+      : '参考值';
+
+    $('psFormula').innerHTML = '裁剪长度 = 拉距 ÷ 拉伸比 + 预留　→　' +
+      fmt(state.draw) + ' ÷ ' + (ratio ? ratio.toFixed(1) : '--') + ' + ' + CONFIG.allowance +
+      ' = <b>' + fmt(cut, true) + ' cm</b>';
+
+    $('psFoot').textContent =
+      '拉距口径为撑头（弓眼）到皮兜；若用手到手（卷尺量两指尖）约 +' +
+      (Number(CONFIG.handOffset) || 13) + 'cm，两套数值勿混用。' +
+      '皮筋出现裂纹、发白、变软立即更换；空放、对人对物试射都极危险。';
   }
 
   // 页脚版本号：优先用接口下发的构建版本，离线时用兜底数据里的版本

@@ -22,6 +22,14 @@
   const CAM_D = 8.0;      // 相机到焦点距离
   const WIND_A = 0.35;    // 侧风加速度系数（m/s² 每 m/s 风速）
   const RING = 0.22;      // 靶面半径（米）
+  const RINGS = 10;       // 靶面环数（10 环制，每环 2.2cm）
+
+  const DRAW_MIN = 0.60;  // 最小拉距 m（拉满时对应最大初速）
+  const DRAW_MAX = 1.15;
+  const DRAW_REF = 0.89;  // 初速基准：89cm 拉距 → V0_REF
+  const V0_REF = 85;
+  const PULL_MAX = 170;   // 拖拽满行程 px
+  const POUCH_REST = [0, 0.01, -0.45];  // 皮兜静止位置（物理坐标）
 
   /* ---------------- 状态 ---------------- */
   const S = {
@@ -33,7 +41,22 @@
     aimX: 0,      // 瞄点相对靶心的左右偏移 m（用户可调）
     yaw: -0.36,
     pitch: 0.15,
-    orbit: false
+    orbit: false,
+    pull: { x: 0, y: 0 },  // 皮兜相对弓门的屏幕偏移 px（正右 / 正下）
+    mute: false,
+    shots: 0,     // 累计发射数
+    best: 0       // 最好成绩（环）
+  };
+
+  // 一次击发的动画状态
+  const shot = {
+    active: false,   // 弹丸在飞
+    t: 0,            // 已飞行时间（秒）
+    tEnd: 0,
+    ux: 0, uy: 0, uz: 0,
+    v0: 85, wind: 0, dist: 15, high: 0,
+    trail: [],
+    result: null     // { score, at }
   };
 
   let W = 0, H = 0, FOCAL = 1000;
@@ -99,6 +122,37 @@
     return { ax: ax, ay: ay };
   }
 
+  /* ---------------- 皮兜 / 拉距 ---------------- */
+  // 弓门处 1 物理米对应多少像素（随取景变化，每帧现算）
+  function pxPerMeter() {
+    const o = proj(vis([0, 0, 0]));
+    const u = proj(vis([0, 0.12, 0]));
+    if (!o || !u) return 40;
+    return Math.max(6, Math.abs(u.y - o.y) / 0.12);
+  }
+
+  // 皮兜当前物理坐标：屏幕上的拉拽量换算成米
+  function pouchPos() {
+    const s = pxPerMeter();
+    const cap = 0.20 * s;                     // 视觉上最多偏 20cm
+    const px = Math.max(-cap, Math.min(cap, S.pull.x));
+    const py = Math.max(-cap, Math.min(cap, S.pull.y));
+    return [px / s, POUCH_REST[1] - py / s, POUCH_REST[2]];
+  }
+
+  // 拉距（米）：以「正握到贴脸点」为中位，往下拉更满、往上推更松
+  function drawLenOf(dy) {
+    const t = Math.max(0, Math.min(1, 0.5 + dy / (2 * PULL_MAX)));
+    return DRAW_MIN + (DRAW_MAX - DRAW_MIN) * t;
+  }
+
+  // 命中环数：0 = 脱靶
+  function scoreOf(hit, high) {
+    const r = Math.hypot(hit.x, hit.y - high);
+    if (r > RING) return 0;
+    return Math.max(1, Math.min(RINGS, RINGS - Math.floor(r / (RING / RINGS))));
+  }
+
   /* ---------------- 取景 ---------------- */
   // 让「靶心 + 抬瞄点 + 弹道最低点」整体落在画面里：
   // 放大倍数 K 与焦点高度都跟着弹道范围走，避免远距离时瞄点跑出画面。
@@ -118,6 +172,7 @@
       [0, bowBottom, 0],          // 弓柄底
       [0, 0.215, 0],              // 叉顶
       [0, 0.01, -0.45],           // 皮兜（后拉）
+      pouchPos(),                 // 皮兜被拉到的地方
       [0, top, S.dist],           // 最高瞄点
       [0, S.high - RING, S.dist], // 靶下沿
       [0, S.high + RING, S.dist]  // 靶上沿
@@ -319,13 +374,18 @@
       ctx.restore();
     }
 
-    // 同心环
-    const rings = [
-      { r: 1.00, c: C.brand, w: 1.6, a: 0.85 },
-      { r: 0.72, c: C.brand, w: 1.0, a: 0.55 },
-      { r: 0.46, c: C.accent, w: 1.4, a: 0.8 },
-      { r: 0.20, c: C.accent, w: 1.2, a: 0.95 }
-    ];
+    // 同心环：10 环制，奇数环淡、偶数环实，5/10 环加重
+    const rings = [];
+    for (let k = 1; k <= RINGS; k++) {
+      const key = k === 5 || k === RINGS;
+      const even = k % 2 === 0;
+      rings.push({
+        r: k / RINGS,
+        c: k > 5 ? C.accent : C.brand,
+        w: key ? 1.6 : (even ? 1.0 : 0.7),
+        a: key ? 0.9 : (even ? 0.5 : 0.22)
+      });
+    }
     ctx.save();
     for (const rg of rings) {
       const pts = [];
@@ -341,7 +401,7 @@
       ctx.globalAlpha = rg.a;
       ctx.strokeStyle = rg.c;
       ctx.lineWidth = rg.w;
-      glow(rg.c, 8);
+      if (rg.w > 1.4) glow(rg.c, 8);
       ctx.stroke();
       noGlow();
     }
@@ -412,10 +472,13 @@
     }
   }
 
-  function drawSlingshot() {
+  function drawSlingshot(pouch) {
     const tipL = [-0.058, 0.215, 0];
     const tipR = [0.058, 0.215, 0];
-    const pouch = [0, 0.01, -0.45];
+    if (!pouch) pouch = POUCH_REST;
+
+    // 拉得越满，皮筋越细越长（示意拉伸）
+    const stretch = Math.min(1, Math.hypot(S.pull.x, S.pull.y) / PULL_MAX);
 
     ctx.save();
     ctx.lineCap = 'round';
@@ -423,9 +486,9 @@
 
     // 皮筋（两条）
     ctx.strokeStyle = C.accent;
-    ctx.lineWidth = 1.8;
+    ctx.lineWidth = 1.8 - 0.5 * stretch;
     ctx.globalAlpha = 0.85;
-    glow(C.accent, 9);
+    glow(C.accent, 9 + 6 * stretch);
     ctx.beginPath();
     line3(vis(tipL), vis(pouch));
     line3(vis(tipR), vis(pouch));
@@ -450,8 +513,26 @@
       ctx.fillStyle = C.accent;
       glow(C.accent, 12);
       ctx.beginPath();
-      ctx.arc(pp.x, pp.y, 3.2, 0, Math.PI * 2);
+      ctx.arc(pp.x, pp.y, 3.2 + 1.6 * stretch, 0, Math.PI * 2);
       ctx.fill();
+      noGlow();
+
+      // 还没打过时，画一圈呼吸提示：这里可以拖
+      if (!S.shots && !shot.active && Math.hypot(S.pull.x, S.pull.y) < 4) {
+        const ph = (Math.sin(performance.now() / 420) + 1) / 2;
+        ctx.globalAlpha = 0.25 + 0.35 * (1 - ph);
+        ctx.strokeStyle = C.accent;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(pp.x, pp.y, 12 + ph * 12, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = 0.75;
+        ctx.font = '10px "SF Mono", Consolas, monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillStyle = C.accent;
+        ctx.fillText('拖这里拉皮兜', pp.x, pp.y + 26 + ph * 6);
+      }
     }
     noGlow();
     ctx.restore();
@@ -592,19 +673,15 @@
     fctx.save();
     fctx.translate(c, c);
 
-    // 环
-    const rings = [
-      { r: 1.00, c: C.brand, w: 1.4, a: 0.9 },
-      { r: 0.72, c: C.brand, w: 0.9, a: 0.55 },
-      { r: 0.46, c: C.accent, w: 1.2, a: 0.8 },
-      { r: 0.20, c: C.accent, w: 1, a: 0.95 }
-    ];
-    for (const rg of rings) {
+    // 环（10 环制，与 3D 靶面一致）
+    for (let k = 1; k <= RINGS; k++) {
+      const key = k === 5 || k === RINGS;
+      const even = k % 2 === 0;
       fctx.beginPath();
-      fctx.arc(0, 0, RING * scale * rg.r, 0, Math.PI * 2);
-      fctx.globalAlpha = rg.a;
-      fctx.strokeStyle = rg.c;
-      fctx.lineWidth = rg.w;
+      fctx.arc(0, 0, (RING * scale * k) / RINGS, 0, Math.PI * 2);
+      fctx.globalAlpha = key ? 0.9 : (even ? 0.5 : 0.2);
+      fctx.strokeStyle = k > 5 ? C.accent : C.brand;
+      fctx.lineWidth = key ? 1.4 : 0.8;
       fctx.stroke();
     }
     fctx.globalAlpha = 0.5;
@@ -643,6 +720,76 @@
     fctx.restore();
   }
 
+  /* ---------------- 弹丸飞行 ---------------- */
+  function shotPos(t) {
+    return [
+      shot.v0 * shot.ux * t + 0.5 * WIND_A * shot.wind * t * t,
+      shot.v0 * shot.uy * t - 0.5 * G * t * t,
+      shot.v0 * shot.uz * t
+    ];
+  }
+
+  function drawShot() {
+    if (!shot.active) return;
+    const s = proj(vis(shotPos(shot.t)));
+    if (!s) return;
+
+    ctx.save();
+    ctx.lineCap = 'round';
+    // 拖尾
+    for (let i = 0; i < shot.trail.length; i++) {
+      const q = shot.trail[i];
+      const a = (i + 1) / shot.trail.length;
+      ctx.globalAlpha = 0.26 * a;
+      ctx.fillStyle = C.pathC;
+      ctx.beginPath();
+      ctx.arc(q.x, q.y, 1 + 2.4 * a, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // 弹丸
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = C.dark ? '#ffffff' : '#06331f';
+    glow(C.pathC, 18);
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, 3.4, 0, Math.PI * 2);
+    ctx.fill();
+    noGlow();
+    ctx.restore();
+  }
+
+  // 命中环数播报（画面大字，2 秒淡出）
+  function drawResult() {
+    if (!shot.result) return;
+    const age = (performance.now() - shot.result.at) / 1000;
+    if (age > 2.0) return;
+    const k = shot.result.score;
+    const txt = k > 0 ? k + ' 环' : '脱靶';
+    const alpha = age < 1.3 ? 1 : Math.max(0, (2.0 - age) / 0.7);
+    const pop = age < 0.18 ? 1 + (0.18 - age) * 2.0 : 1;
+    const col = k >= 10 ? (C.dark ? '#ffd166' : '#b45309')
+      : k >= 8 ? C.accent
+        : k > 0 ? C.brand
+          : C.muted;
+    const sub = k >= 10 ? '正中靶心' : k >= 8 ? '很稳' : k > 0 ? '再稳一点' : '偏出靶面';
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.translate(W / 2, H * 0.24);
+    ctx.scale(pop, pop);
+    ctx.font = 'bold 40px "SF Mono", Consolas, monospace';
+    glow(col, 20);
+    ctx.fillStyle = col;
+    ctx.fillText(txt, 0, 0);
+    noGlow();
+    ctx.font = '11px "SF Mono", Consolas, monospace';
+    ctx.globalAlpha = alpha * 0.8;
+    ctx.fillStyle = C.muted;
+    ctx.fillText(sub, 0, 32);
+    ctx.restore();
+  }
+
   /* ---------------- 主绘制 ---------------- */
   let lastSideOn = null;
 
@@ -676,8 +823,10 @@
     drawTrajectory(aim, hit);
     drawAimLine(aim);
     drawDropScale(aim, hit);
-    drawSlingshot();
+    drawSlingshot(pouchPos());
+    drawShot();
     drawFace(aim, correct, hit);
+    drawResult();
 
     // 图例里的「下坠刻度」只在侧视时出现，跟画面保持一致
     const on = isSideOn();
@@ -705,6 +854,14 @@
     const drop = 0.5 * G * hit.t * hit.t * 100;
     const lift = (correct.ay - S.high) * 100;
     const hitOK = Math.abs(devY) <= 2 && Math.abs(devX) <= 2;
+    // 横向偏得更多时先报左右，否则只说「打低了 0cm」会很怪
+    const lateral = Math.abs(devX) > Math.abs(devY);
+    const verdict = hitOK ? '✓ 命中靶心区'
+      : lateral
+        ? (devX < 0 ? '← 偏左 ' : '→ 偏右 ') + Math.abs(devX).toFixed(0) +
+          'cm，瞄点往' + (devX < 0 ? '右' : '左') + '挪'
+        : (devY < 0 ? '↓ 打低了 ' : '↑ 打高了 ') + Math.abs(devY).toFixed(0) +
+          'cm，瞄点再' + (devY < 0 ? '往上' : '往下') + '挪';
 
     const sign = (v) => (Math.abs(v) < 0.05 ? '0.0' : (v > 0 ? '+' : '') + v.toFixed(1));
     const row = (k, v, cls) =>
@@ -717,10 +874,118 @@
       row('左右偏差', sign(devX) + ' cm', Math.abs(devX) > 2 ? 'bad' : 'good') +
       row('本距离下坠', drop.toFixed(1) + ' cm') +
       row('需要抬瞄', sign(lift) + ' cm') +
-      '<div class="aim-verdict ' + (hitOK ? 'ok' : 'no') + '">' +
-      (hitOK ? '✓ 命中靶心区' : (devY < 0 ? '↓ 打低了 ' : '↑ 打高了 ') +
-        Math.abs(devY).toFixed(0) + 'cm，瞄点再' + (devY < 0 ? '往上' : '往下') + '挪') +
-      '</div>';
+      row('拉距', Math.round((S.v0 / V0_REF) * DRAW_REF * 100) + ' cm') +
+      row('上次命中', shot.result ? (shot.result.score ? shot.result.score + ' 环' : '脱靶') : '—',
+        shot.result && shot.result.score >= 8 ? 'good' : '') +
+      '<div class="aim-verdict ' + (hitOK ? 'ok' : 'no') + '">' + verdict + '</div>' +
+      (S.shots
+        ? '<div class="aim-tally">已发 ' + S.shots + ' 发 · 最好 ' + S.best + ' 环</div>'
+        : '');
+  }
+
+  /* ---------------- 音效（Web Audio 合成，无外部资源） ---------------- */
+  let AC = null, noiseBuf = null;
+
+  function ac() {
+    const K = window.AudioContext || window.webkitAudioContext;
+    if (!K) return null;
+    if (!AC) { try { AC = new K(); } catch (e) { return null; } }
+    if (AC.state === 'suspended') { AC.resume().catch(function () { }); }
+    return AC;
+  }
+
+  function noise(a) {
+    if (!noiseBuf) {
+      noiseBuf = a.createBuffer(1, Math.floor(a.sampleRate * 0.3), a.sampleRate);
+      const d = noiseBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    const s = a.createBufferSource();
+    s.buffer = noiseBuf;
+    return s;
+  }
+
+  // 撒放：皮筋回弹的低频「嗡」+ 珠子破空的「嗖」
+  function playTwang() {
+    if (S.mute) return;
+    const a = ac(); if (!a) return;
+    const t = a.currentTime;
+
+    const o = a.createOscillator(), g = a.createGain();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(340, t);
+    o.frequency.exponentialRampToValueAtTime(82, t + 0.13);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.24, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.17);
+    o.connect(g); g.connect(a.destination);
+    o.start(t); o.stop(t + 0.19);
+
+    const n = noise(a), f = a.createBiquadFilter(), ng = a.createGain();
+    f.type = 'bandpass';
+    f.frequency.setValueAtTime(2600, t);
+    f.frequency.exponentialRampToValueAtTime(700, t + 0.14);
+    f.Q.value = 1.1;
+    ng.gain.setValueAtTime(0.0001, t);
+    ng.gain.exponentialRampToValueAtTime(0.16, t + 0.01);
+    ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
+    n.connect(f); f.connect(ng); ng.connect(a.destination);
+    n.start(t); n.stop(t + 0.16);
+  }
+
+  // 命中：靶面「咚」+ 撞击噪声；十环再加两声清亮铃
+  function playImpact(score) {
+    if (S.mute) return;
+    const a = ac(); if (!a) return;
+    const t = a.currentTime;
+    const good = score >= 8;
+
+    const n = noise(a), f = a.createBiquadFilter(), g = a.createGain();
+    f.type = 'bandpass';
+    f.frequency.setValueAtTime(good ? 1500 : 900, t);
+    f.Q.value = 0.9;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(score > 0 ? 0.30 : 0.12, t + 0.005);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+    n.connect(f); f.connect(g); g.connect(a.destination);
+    n.start(t); n.stop(t + 0.13);
+
+    const o = a.createOscillator(), og = a.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(good ? 320 : 190, t);
+    o.frequency.exponentialRampToValueAtTime(70, t + 0.18);
+    og.gain.setValueAtTime(0.0001, t);
+    og.gain.exponentialRampToValueAtTime(0.18, t + 0.01);
+    og.gain.exponentialRampToValueAtTime(0.0001, t + 0.20);
+    o.connect(og); og.connect(a.destination);
+    o.start(t); o.stop(t + 0.22);
+
+    if (score >= 10) {
+      [1320, 1980].forEach(function (hz, i) {
+        const b = a.createOscillator(), bg = a.createGain();
+        const st = t + 0.03 + i * 0.06;
+        b.type = 'sine'; b.frequency.value = hz;
+        bg.gain.setValueAtTime(0.0001, st);
+        bg.gain.exponentialRampToValueAtTime(0.10, st + 0.01);
+        bg.gain.exponentialRampToValueAtTime(0.0001, st + 0.5);
+        b.connect(bg); bg.connect(a.destination);
+        b.start(st); b.stop(st + 0.55);
+      });
+    }
+  }
+
+  // 语音播报环数
+  function say(score) {
+    if (S.mute) return;
+    if (!('speechSynthesis' in window) || !window.SpeechSynthesisUtterance) return;
+    try {
+      const u = new SpeechSynthesisUtterance(score > 0 ? score + '环' : '脱靶');
+      u.lang = 'zh-CN';
+      u.rate = 1.15;
+      u.volume = 0.95;
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(u);
+    } catch (e) { }
   }
 
   /* ---------------- 交互 ---------------- */
@@ -742,22 +1007,120 @@
     render();
   }
 
-  let drag = null;
+  let drag = null;   // 转视角
+  let pull = null;   // 拉皮兜
+
+  function localXY(e) {
+    const r = cv.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+
+  // 同步「你的瞄点」「初速」滑块，让拖拽时读数跟手
+  function syncAimInputs() {
+    const ay = Math.round(S.aimY * 100), ax = Math.round(S.aimX * 100);
+    if (ctlAimY && ctlAimY.inp) ctlAimY.inp.value = String(ay);
+    if (el('aimAimYOut')) el('aimAimYOut').textContent = (ay > 0 ? '+' : '') + ay + ' cm';
+    if (ctlAimX && ctlAimX.inp) ctlAimX.inp.value = String(ax);
+    if (el('aimAimXOut')) {
+      el('aimAimXOut').textContent =
+        ax === 0 ? '0 cm' : (ax > 0 ? '右 ' : '左 ') + Math.abs(ax) + ' cm';
+    }
+    if (ctlV0 && ctlV0.inp) ctlV0.inp.value = String(S.v0);
+    if (el('aimV0Out')) el('aimV0Out').textContent = S.v0 + ' m/s';
+  }
+
+  // 拉皮兜：位移 → 拉距（决定初速）+ 瞄点偏移。
+  // 瞄点 = 抓兜那一刻的瞄点 + 拖拽量，满行程在靶面上移动 2 个靶半径；
+  // 往下拉 = 打得更高（发射方向是「皮兜 → 弓门」），与真实弹弓一致。
+  function setPull(dx, dy, base) {
+    const m = Math.hypot(dx, dy);
+    if (m > PULL_MAX) { dx = (dx / m) * PULL_MAX; dy = (dy / m) * PULL_MAX; }
+    S.pull = { x: dx, y: dy };
+    S.v0 = Math.max(55, Math.min(110,
+      Math.round((V0_REF * drawLenOf(dy)) / DRAW_REF)));
+    const span = 2 * RING;
+    S.aimY = Math.max(-1.0, Math.min(2.0, base.ay + (dy / PULL_MAX) * span));
+    S.aimX = Math.max(-0.60, Math.min(0.60, base.ax - (dx / PULL_MAX) * span));
+    syncAimInputs();
+  }
+
+  // 撒放：按当前瞄点与初速发射
+  function fire() {
+    const ay = S.high + S.aimY;
+    const L = Math.hypot(S.aimX, ay, S.dist) || 1;
+    shot.ux = S.aimX / L;
+    shot.uy = ay / L;
+    shot.uz = S.dist / L;
+    shot.v0 = S.v0;
+    shot.wind = S.wind;
+    shot.dist = S.dist;
+    shot.high = S.high;
+    shot.tEnd = impactOf(S.aimX, ay).t;
+    shot.t = 0;
+    shot.trail = [];
+    shot.result = null;
+    shot.active = true;
+    S.pull = { x: 0, y: 0 };   // 皮兜弹回弓门
+    playTwang();
+    render();
+  }
+
+  function finishShot() {
+    shot.active = false;
+    const p = shotPos(shot.tEnd);
+    const sc = scoreOf({ x: p[0], y: p[1] }, shot.high);
+    shot.result = { score: sc, at: performance.now() };
+    S.shots += 1;
+    if (sc > S.best) S.best = sc;
+    playImpact(sc);
+    say(sc);
+  }
+
   cv.addEventListener('pointerdown', function (e) {
+    const p = localXY(e);
+    const pp = proj(vis(pouchPos()));
+    // 点中皮兜 → 拉弓；点别处 → 转视角
+    if (pp && !shot.active && Math.hypot(p.x - pp.x, p.y - pp.y) < 34) {
+      pull = { x0: p.x, y0: p.y, ox: S.pull.x, oy: S.pull.y, base: { ax: S.aimX, ay: S.aimY } };
+      cv.classList.add('pulling');
+      cv.setPointerCapture && cv.setPointerCapture(e.pointerId);
+      render();
+      return;
+    }
     drag = { x: e.clientX, y: e.clientY, yaw: S.yaw, pitch: S.pitch };
     S.orbit = false;
     cv.setPointerCapture && cv.setPointerCapture(e.pointerId);
   });
+
   cv.addEventListener('pointermove', function (e) {
+    if (pull) {
+      const p = localXY(e);
+      // 从当前拉弓量开始累加位移，点下去那一下不会跳
+      setPull(pull.ox + (p.x - pull.x0), pull.oy + (p.y - pull.y0), pull.base);
+      render();
+      return;
+    }
     if (!drag) return;
     S.yaw = drag.yaw - (e.clientX - drag.x) * 0.006;
     S.pitch = Math.max(-0.35, Math.min(1.15, drag.pitch + (e.clientY - drag.y) * 0.005));
     render();
   });
-  const endDrag = () => { drag = null; };
+
+  const endDrag = function () {
+    drag = null;
+    if (!pull) return;
+    pull = null;
+    cv.classList.remove('pulling');
+    // 拉得太少不算一次击发
+    if (Math.hypot(S.pull.x, S.pull.y) > 14) {
+      fire();
+    } else {
+      S.pull = { x: 0, y: 0 };
+      render();
+    }
+  };
   cv.addEventListener('pointerup', endDrag);
   cv.addEventListener('pointercancel', endDrag);
-  cv.addEventListener('pointerleave', endDrag);
 
   cv.addEventListener('wheel', function (e) {
     e.preventDefault();
@@ -779,18 +1142,51 @@
     });
   });
 
-  // 环绕动画
-  let last = 0;
+  // 音效开关（音效 + 环数播报一起关）
+  const sndBtn = el('aimSnd');
+  if (sndBtn) {
+    try { S.mute = localStorage.getItem('aim-mute') === '1'; } catch (e) { }
+    const paintSnd = function () {
+      sndBtn.textContent = S.mute ? '音效 关' : '音效 开';
+      sndBtn.classList.toggle('on', !S.mute);
+    };
+    paintSnd();
+    sndBtn.addEventListener('click', function () {
+      S.mute = !S.mute;
+      try { localStorage.setItem('aim-mute', S.mute ? '1' : '0'); } catch (e) { }
+      paintSnd();
+      if (!S.mute) {
+        const a = ac();
+        if (a && a.state === 'suspended') a.resume().catch(function () { });
+        playTwang();   // 顺手试听一下
+      }
+    });
+  }
+
+  // 环绕动画 + 弹丸飞行
+  let lastTs = 0;
   function loop(ts) {
-    if (S.orbit) {
-      if (!last) last = ts;
-      const dt = (ts - last) / 1000;
-      last = ts;
-      S.yaw += dt * 0.42;
-      render();
-    } else {
-      last = 0;
+    const dt = lastTs ? Math.min(0.06, (ts - lastTs) / 1000) : 0;
+    lastTs = ts;
+    let dirty = false;
+
+    if (S.orbit) { S.yaw += dt * 0.42; dirty = true; }
+
+    if (shot.active) {
+      shot.t += dt * 0.32;          // 慢放，弹道才看得清
+      const s = proj(vis(shotPos(shot.t)));
+      if (s) {
+        shot.trail.push(s);
+        if (shot.trail.length > 14) shot.trail.shift();
+      }
+      if (shot.t >= shot.tEnd) { shot.t = shot.tEnd; finishShot(); }
+      dirty = true;
+    } else if (shot.result) {
+      // 结果大字淡出期间需要持续重绘
+      if ((performance.now() - shot.result.at) / 1000 < 2.05) dirty = true;
     }
+
+    if (dirty) render();
     requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);
@@ -821,7 +1217,7 @@
     (v) => (v === 0 ? '无风' : (v > 0 ? '右风 ' : '左风 ') + Math.abs(v) + ' m/s'),
     (v) => { S.wind = v; });
 
-  const ctlAimY = bindSlider('aimAimY', 'aimAimYOut', -40, 120, 1,
+  const ctlAimY = bindSlider('aimAimY', 'aimAimYOut', -100, 200, 1,
     (v) => (v > 0 ? '+' : '') + v + ' cm', (v) => { S.aimY = v / 100; });
 
   const ctlAimX = bindSlider('aimAimX', 'aimAimXOut', -60, 60, 1,
@@ -931,6 +1327,23 @@
     return q.get('aaim') !== null || q.get('aaimx') !== null;
   })();
   if (!keepAim) syncAimToCorrect();
+
+  // ?apull=dx,dy 预置一次拉弓（分享 / 截图核对用）；?afire=1 载入即发射
+  (function () {
+    let q; try { q = new URLSearchParams(location.search); } catch (e) { return; }
+    const raw = q.get('apull');
+    if (raw) {
+      const a = raw.split(',');
+      const px = Number(a[0]), py = Number(a[1]);
+      if (isFinite(px) && isFinite(py)) {
+        setPull(px, py, { ax: S.aimX, ay: S.aimY });
+      }
+    }
+    if (q.get('afire') === '1') {
+      setTimeout(function () { if (!shot.active) fire(); }, 120);
+    }
+  })();
+
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', fit);
   } else {
