@@ -1,8 +1,9 @@
 本轮更新：
-- 页头 logo 换成彩色弹弓图标（浅底卡片包裹，深浅主题都能看全配色）
-- 新增 favicon.svg 与 apple-touch-icon.png，index.html 补齐 icon / apple-touch-icon / mask-icon
-- SVG viewBox 收紧到图形包围盒，小尺寸下不再糊成一团
-- 深/浅色预览图按新页头重拍
+- 弹道改为从弹弓两撑头中间穿出：弓整体对齐到弓门中点（世界原点=枪口）
+- 瞄准面板皮兜提示移到底部，避免压住弓柄
+- 赛博朋克风格 UI 复查：统一过渡时长、锥度选中态改 HUD 风、面板描边分层
+- 文字与背景对比度提亮，光晕与扫描线强度收敛，避免刺眼
+- 滑块热区从 6px 撑到 26px（移动端 44px），移动端按钮补到 44px
 
 > Docker Hub 镜像（`mobufan/slingshot-calc`）暂未上架：仓库未配置 `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN`，
 > 本次发版自动降级为只推 GHCR。补齐这两个 Secret 后重跑发版即可同步上架。
@@ -11,7 +12,7 @@
 docker pull ghcr.io/meimolihan/slingshot-calc:latest
 ```
 ```bash
-docker pull ghcr.io/meimolihan/slingshot-calc:v1.0.7
+docker pull ghcr.io/meimolihan/slingshot-calc:v1.0.8
 ```
 
 ## 二进制安装

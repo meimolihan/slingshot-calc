@@ -6,7 +6,7 @@
 FROM --platform=$BUILDPLATFORM golang:1.23-alpine AS builder
 ARG TARGETOS
 ARG TARGETARCH
-ARG APP_VERSION=1.0.7
+ARG APP_VERSION=1.0.8
 ARG GOPROXY=https://goproxy.cn,https://goproxy.io,direct
 
 WORKDIR /src
@@ -26,7 +26,7 @@ RUN GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
 
 # ---------- 运行阶段 ----------
 FROM alpine:3.21
-ARG APP_VERSION=1.0.7
+ARG APP_VERSION=1.0.8
 
 LABEL org.opencontainers.image.title="slingshot-calc" \
       org.opencontainers.image.description="弹弓皮筋助手 · 拉距、锥度、厚度与钢珠配套换算" \
