@@ -1,0 +1,14 @@
+# 仅用于 `vercel` CLI 直接上传目录时（走 Git 集成时这些本就被 .gitignore 排除）
+# 关键：Vercel 的 Go preset 会在根目录和 bin/ 里找编译产物，
+# 若把本地 Windows 的 .exe 传上去，可能被误当成服务端二进制
+bin/
+dist/
+*.exe
+*.exe~
+
+# 非运行所需
+docs/
+scripts/
+*.md
+docker-compose.yml
+RELEASE_NOTES.md

@@ -1,0 +1,16 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "go",
+  "buildCommand": "go build -o server -ldflags \"-s -w -X main.Version=$(cat VERSION)\" .",
+  "headers": [
+    {
+      "source": "/(.*)\\.(css|js|svg|png)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600"
+        }
+      ]
+    }
+  ]
+}
